@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1e4b">
+<title>Ruota della Fortuna — gioca online con gli amici</title>
+<meta name="description" content="Gira la ruota, chiama le consonanti, compra le vocali e indovina la frase. Online con gli amici tramite codice stanza, senza account.">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#071233;--bg2:#0b1e4b;--card:#12265e;--card2:#18306f;--ink:#fff;--mut:#b9c8f2;--gold:#f2b705;--gold2:#ffd94d;--red:#e63946;--green:#2ec4b6;--blue:#2f7fe0;--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 90% at 50% 0%,#1b3a8f 0%,var(--bg2) 45%,var(--bg) 100%);color:var(--ink);min-height:100dvh}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px calc(20px + env(safe-area-inset-bottom))}
+h1{font-size:30px;margin:6px 0 2px;text-align:center;letter-spacing:.5px;text-transform:uppercase}
+h1 .g{color:var(--gold2)}
+.sub{text-align:center;color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 5px;font-weight:600}
+input[type=text]{width:100%;padding:13px 14px;border-radius:12px;border:2px solid var(--line);background:#0a1a44;color:#fff;font-size:17px;outline:none}
+input[type=text]:focus{border-color:var(--gold)}
+input.code{text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:800;font-size:20px}
+.btn{display:block;width:100%;padding:15px;border:0;border-radius:14px;font-size:17px;font-weight:800;cursor:pointer;margin:10px 0;color:#231a00;background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 4px 0 #a97e00}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #a97e00}
+.btn:disabled{opacity:.45;box-shadow:none;transform:none}
+.btn.blue{background:linear-gradient(180deg,#4da3ff,var(--blue));color:#fff;box-shadow:0 4px 0 #1c5aa8}
+.btn.green{background:linear-gradient(180deg,#43e0cf,#17a398);color:#04231f;box-shadow:0 4px 0 #0d6e66}
+.btn.ghost{background:transparent;color:var(--mut);box-shadow:none;border:1px solid var(--line);font-weight:600;font-size:15px}
+.btn.small{padding:10px;font-size:15px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.err{background:#5b1220;border:1px solid #ff7b8a;color:#ffd9de;border-radius:12px;padding:11px 13px;margin:10px 0;font-size:14px;display:none}
+.err.show{display:block}
+.bigcode{font-size:38px;font-weight:900;letter-spacing:6px;text-align:center;color:var(--gold2);margin:6px 0}
+.players{display:flex;flex-direction:column;gap:8px}
+.pl{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:13px;padding:9px 12px}
+.pl.turn{border-color:var(--gold);background:rgba(242,183,5,.14)}
+.pl .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:16px;color:#10204d;flex:none}
+.pl .nm{flex:1;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .pts{text-align:right;font-size:13px;color:var(--mut);line-height:1.25}
+.pl .pts b{color:#fff;font-size:16px}
+.badge{font-size:11px;background:var(--gold);color:#231a00;border-radius:99px;padding:2px 8px;font-weight:800}
+.cat{text-align:center;font-size:13px;letter-spacing:2px;color:var(--gold2);font-weight:800;text-transform:uppercase}
+.board{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 18px;margin:14px 0 6px}
+.word{display:flex;gap:4px}
+.tile{width:30px;height:38px;border-radius:6px;background:#f4f8ff;color:#0b1e4b;display:grid;place-items:center;font-size:20px;font-weight:900;box-shadow:inset 0 -3px 0 #b9c8f2}
+.tile.hide{background:linear-gradient(180deg,#2f7fe0,#1c5aa8);color:transparent;box-shadow:inset 0 -3px 0 #123c73}
+.tile.punct{background:transparent;color:#fff;box-shadow:none;width:16px}
+@media(max-width:420px){.tile{width:25px;height:33px;font-size:17px}}
+.event{text-align:center;font-size:16px;font-weight:700;min-height:24px;margin:8px 4px;color:#ffe9a8}
+.turninfo{text-align:center;color:var(--mut);font-size:14px;margin:2px 0 8px}
+.wheelbox{position:relative;width:min(82vw,340px);margin:10px auto 4px}
+.pointer{position:absolute;top:-6px;left:50%;transform:translateX(-50%);z-index:3;width:0;height:0;border-left:15px solid transparent;border-right:15px solid transparent;border-top:26px solid var(--gold2);filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.wheel{position:relative;width:100%;aspect-ratio:1;border-radius:50%;border:10px solid #f7d774;box-shadow:0 14px 40px rgba(0,0,0,.55),inset 0 0 0 3px rgba(0,0,0,.25);transition:transform 4.4s cubic-bezier(.12,.8,.08,1);will-change:transform}
+.wheel .lab{position:absolute;left:50%;top:50%;transform-origin:0 0;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.65);font-size:13px;white-space:nowrap}
+.wheel .lab.small{font-size:10px;letter-spacing:.4px}
+.hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,var(--gold) 60%,#c99300);display:grid;place-items:center;font-weight:900;color:#5c4300;font-size:15px;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.45);text-align:center;line-height:1.1}
+.keys{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin:10px 0}
+.key{padding:12px 0;border-radius:11px;border:1px solid var(--line);background:#0e2560;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.key:disabled{opacity:.28}
+.key.used{opacity:.28;text-decoration:line-through}
+.key.vowel{background:#3d2a6e}
+.mut{color:var(--mut);font-size:14px;line-height:1.5}
+.center{text-align:center}
+details summary{cursor:pointer;font-weight:700;color:var(--gold2)}
+details .mut{margin-top:8px}
+.footer{text-align:center;color:#7d90c4;font-size:12px;margin-top:18px}
+.spinval{text-align:center;font-size:22px;font-weight:900;color:var(--gold2);min-height:30px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+"use strict";
+/*LOGIC-BEGIN*/
+/* ===== Logica pura del gioco (testabile con Node) ===== */
+const WHEEL=[100,200,300,400,500,600,700,800,900,1000,"PASSA",250,350,450,550,650,750,850,950,"BANCAROTTA",500,1500,"PASSA","BANCAROTTA"];
+const VOWELS="AEIOU";
+const PHRASES=[
+["Natale","IL CENONE DELLA VIGILIA"],["Natale","ALBERO CON LE PALLINE COLORATE"],["Natale","REGALI SOTTO ALBERO"],["Natale","LETTERINA PER BABBO NATALE"],["Natale","FETTA DI PANETTONE"],["Natale","BRINDISI DI MEZZANOTTE"],["Natale","PRESEPE CON IL BUE E ASINELLO"],["Natale","CALZA DELLA BEFANA"],
+["Cucina","PIZZA MARGHERITA CON BASILICO"],["Cucina","SPAGHETTI AL POMODORO FRESCO"],["Cucina","TIRAMISU FATTO IN CASA"],["Cucina","FRITTATA DI MACCHERONI"],["Cucina","SALTIMBOCCA ALLA ROMANA"],["Cucina","RISOTTO AI FUNGHI PORCINI"],["Cucina","CANNOLI CON RICOTTA E CIOCCOLATO"],["Cucina","POLPETTE AL SUGO DELLA NONNA"],
+["Modi di dire","CHI DORME NON PIGLIA PESCI"],["Modi di dire","TRA IL DIRE E IL FARE"],["Modi di dire","ACQUA IN BOCCA E SILENZIO"],["Modi di dire","NON TUTTE LE CIAMBELLE RIESCONO"],["Modi di dire","MEGLIO TARDI CHE MAI"],["Modi di dire","LA GATTA FRETTOLOSA FA I GATTINI CIECHI"],["Modi di dire","PIOVE SEMPRE SUL BAGNATO"],["Modi di dire","CHI TROPPO VUOLE NULLA STRINGE"],
+["Cinema","POPCORN E BIBITA GRANDE"],["Cinema","PRIMA FILA DAVANTI ALLO SCHERMO"],["Cinema","COLPO DI SCENA FINALE"],["Cinema","REGISTA CON LA MACCHINA DA PRESA"],["Cinema","BIGLIETTO PER LO SPETTACOLO SERALE"],["Cinema","TRAILER DEL NUOVO FILM"],["Cinema","PREMIO PER IL MIGLIOR ATTORE"],["Cinema","LUCI SPENTE E SILENZIO IN SALA"],
+["Napoli e Italia","VESUVIO VISTO DAL LUNGOMARE"],["Napoli e Italia","PIZZA FRITTA AI QUARTIERI SPAGNOLI"],["Napoli e Italia","PASSEGGIATA SUL MOLO BEVERELLO"],["Napoli e Italia","COLOSSEO AL TRAMONTO"],["Napoli e Italia","GONDOLA SUL CANAL GRANDE"],["Napoli e Italia","TORRE PENDENTE DI PISA"],["Napoli e Italia","DUOMO DI MILANO IN PIAZZA"],["Napoli e Italia","TRULLI BIANCHI DI ALBEROBELLO"],
+["Sport","GOL AL NOVANTESIMO MINUTO"],["Sport","RIGORE DECISIVO IN FINALE"],["Sport","MEDAGLIA ORO ALLE OLIMPIADI"],["Sport","CAMPIONE DEL MONDO DI CALCIO"],["Sport","PARTITA CON GLI AMICI AL CAMPETTO"],["Sport","TROFEO ALZATO AL CIELO"],["Sport","CORSA IN BICICLETTA SULLE DOLOMITI"],["Sport","SCHIACCIATA SOTTO CANESTRO"],
+["Musica","CHITARRA ELETTRICA SUL PALCO"],["Musica","CONCERTO ALLO STADIO PIENO"],["Musica","CANZONE CANTATA A SQUARCIAGOLA"],["Musica","BATTERIA E BASSO IN RITMO"],["Musica","PIANOFORTE A CODA NERO"],["Musica","CORO CHE CANTA INSIEME"],["Musica","DISCO IN VINILE DANNEGGIATO"],["Musica","MELODIA CHE RESTA IN TESTA"],
+["Animali","CANE CHE SCODINZOLA FELICE"],["Animali","GATTO CHE DORME SUL DIVANO"],["Animali","ELEFANTE CON LA PROBOSCIDE LUNGA"],["Animali","PINGUINO CHE CAMMINA SUL GHIACCIO"],["Animali","FARFALLA SUL FIORE GIALLO"],["Animali","CAVALLO CHE GALOPPA NEL PRATO"],["Animali","GUFO CHE VEGLIA DI NOTTE"],["Animali","TARTARUGA LENTA MA COSTANTE"],
+["Casa e famiglia","DIVANO COMODO DAVANTI ALLA TELEVISIONE"],["Casa e famiglia","DOMENICA A PRANZO DAI NONNI"],["Casa e famiglia","CHIAVI DIMENTICATE IN MACCHINA"],["Casa e famiglia","BALCONE PIENO DI PIANTE VERDI"],["Casa e famiglia","CENA CON TUTTA LA FAMIGLIA"],["Casa e famiglia","SOGGIORNO CON CAMINO ACCESO"],["Casa e famiglia","FOTO DI FAMIGLIA IN CORNICE"],["Casa e famiglia","GIARDINO CON ALBERO DI LIMONI"]
+];
+function normText(s){return String(s||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Z ]/g," ").replace(/\s+/g," ").trim()}
+function pickPhrases(rng){const r=rng||Math.random;const idx=PHRASES.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}return idx.slice(0,4).map(i=>({cat:PHRASES[i][0],text:PHRASES[i][1]}))}
+function createGame(players,phrases){
+  return {players:players.map(p=>({id:p.id,name:p.name,total:0,round:0})),
+    phrases:phrases,round:1,phase:"spin",turn:0,cat:phrases[0].cat,phrase:phrases[0].text,
+    revealed:[],called:[],wheelValue:null,wheelIndex:null,spinId:0,
+    event:"Comincia la manche 1. Gira la ruota!",solution:null,winnerId:null,finalBonus:0};
+}
+function cur(g){return g.players[g.turn]}
+function nextTurn(g){g.turn=(g.turn+1)%g.players.length;g.phase="spin";g.wheelValue=null}
+function countLetter(g,L){let n=0;for(const ch of g.phrase)if(ch===L)n++;return n}
+function allRevealed(g){for(const ch of g.phrase){if(/[A-Z]/.test(ch)&&!g.revealed.includes(ch))return false}return true}
+function winRound(g,p){
+  const gain=Math.max(p.round,500);p.total+=gain;g.solution=g.phrase;g.phase="roundEnd";
+  g.event=p.name+" indovina la frase e vince la manche: +"+gain+" punti!";
+  return {ok:true};
+}
+function applyAction(g,playerId,a){
+  if(!g||!a||typeof a.type!=="string")return{ok:false,err:"Azione non valida"};
+  const p=g.players.find(x=>x.id===playerId);
+  if(a.type==="nextRound"){
+    if(g.phase!=="roundEnd")return{ok:false,err:"La manche non è finita"};
+    if(g.round>=3){ // finale
+      let w=g.players[0];for(const x of g.players)if(x.total>w.total)w=x;
+      g.winnerId=w.id;g.round=4;g.cat=g.phrases[3].cat;g.phrase=g.phrases[3].text;
+      g.revealed=["R","S","T","L","N","E"];g.called=["R","S","T","L","N","E"];
+      g.solution=null;g.phase="finalPick";g.turn=g.players.indexOf(w);
+      g.event="Finale! "+w.name+" gioca per il bonus di 5.000 punti. Lettere già scoperte: R S T L N E.";
+      return{ok:true};
+    }
+    g.round++;g.cat=g.phrases[g.round-1].cat;g.phrase=g.phrases[g.round-1].text;
+    g.revealed=[];g.called=[];g.solution=null;g.wheelValue=null;g.phase="spin";
+    g.players.forEach(x=>x.round=0);g.turn=(g.round-1)%g.players.length;
+    g.event="Manche "+g.round+" di 3. Tocca a "+cur(g).name+": gira la ruota!";
+    return{ok:true};
+  }
+  if(!p)return{ok:false,err:"Giocatore sconosciuto"};
+  if(g.phase==="finalPick"||g.phase==="finalSolve"){
+    if(playerId!==g.winnerId)return{ok:false,err:"La finale la gioca solo il vincitore"};
+    if(a.type==="finalLetters"&&g.phase==="finalPick"){
+      const ls=String(a.letters||"").toUpperCase().replace(/[^A-Z]/g,"").split("");
+      const cons=ls.filter(l=>!VOWELS.includes(l)),vow=ls.filter(l=>VOWELS.includes(l));
+      if(ls.length!==4||cons.length!==3||vow.length!==1||new Set(ls).size!==4)return{ok:false,err:"Servono 3 consonanti e 1 vocale, tutte diverse"};
+      if(ls.some(l=>g.called.includes(l)))return{ok:false,err:"R S T L N E sono già scoperte: scegli altre lettere"};
+      ls.forEach(l=>{g.called.push(l);if(countLetter(g,l)>0)g.revealed.push(l)});
+      g.phase="finalSolve";g.event="Lettere scelte: "+ls.join(" ")+". Ora dai la soluzione della finale!";
+      return{ok:true};
+    }
+    if(a.type==="finalSolve"&&g.phase==="finalSolve"){
+      g.solution=g.phrase;g.phase="gameEnd";
+      if(normText(a.text)===normText(g.phrase)){p.total+=5000;g.finalBonus=5000;g.event="🎉 "+p.name+" indovina anche la finale: +5.000 punti bonus!"}
+      else g.event="La frase finale era: "+g.phrase+". Nessun bonus, ma "+p.name+" resta il campione!";
+      return{ok:true};
+    }
+    return{ok:false,err:"Azione non valida in finale"};
+  }
+  if(g.phase==="roundEnd"||g.phase==="gameEnd")return{ok:false,err:"Manche finita"};
+  if(cur(g).id!==playerId)return{ok:false,err:"Non è il tuo turno"};
+  if(a.type==="spin"){
+    if(g.phase!=="spin")return{ok:false,err:"Prima chiama la consonante"};
+    const i=a.wheelIndex;
+    if(!Number.isInteger(i)||i<0||i>=WHEEL.length)return{ok:false,err:"Giro non valido"};
+    g.wheelIndex=i;g.spinId++;const v=WHEEL[i];
+    if(v==="BANCAROTTA"){p.round=0;g.event="💥 BANCAROTTA! "+p.name+" perde i punti della manche.";nextTurn(g)}
+    else if(v==="PASSA"){g.event="⏭️ PASSA! "+p.name+" perde il turno.";nextTurn(g)}
+    else{g.wheelValue=v;g.phase="consonant";g.event=p.name+" gira: "+v+" punti. Chiama una consonante!"}
+    return{ok:true};
+  }
+  if(a.type==="consonant"){
+    if(g.phase!=="consonant")return{ok:false,err:"Prima gira la ruota"};
+    const L=String(a.letter||"").toUpperCase();
+    if(!/^[A-Z]$/.test(L)||VOWELS.includes(L))return{ok:false,err:"Chiama una consonante"};
+    if(g.called.includes(L))return{ok:false,err:"Lettera già chiamata"};
+    g.called.push(L);const n=countLetter(g,L);
+    if(n>0){g.revealed.push(L);const gain=g.wheelValue*n;p.round+=gain;
+      g.event="✅ "+L+" c'è "+n+(n===1?" volta":" volte")+": +"+gain+" punti per "+p.name+"!";
+      if(allRevealed(g))return winRound(g,p);
+      g.phase="spin";g.wheelValue=null;
+    }else{g.event="❌ Niente "+L+". Il turno passa.";nextTurn(g)}
+    return{ok:true};
+  }
+  if(a.type==="vowel"){
+    if(g.phase!=="spin")return{ok:false,err:"La vocale si compra prima di girare"};
+    const L=String(a.letter||"").toUpperCase();
+    if(!VOWELS.includes(L))return{ok:false,err:"Scegli una vocale"};
+    if(g.called.includes(L))return{ok:false,err:"Lettera già chiamata"};
+    if(p.round<250)return{ok:false,err:"Servono almeno 250 punti nella manche"};
+    p.round-=250;g.called.push(L);const n=countLetter(g,L);
+    if(n>0){g.revealed.push(L);g.event="✅ Vocale "+L+" presente "+n+(n===1?" volta":" volte")+" (-250 punti).";
+      if(allRevealed(g))return winRound(g,p);
+    }else{g.event="❌ Niente "+L+" (-250 punti). Il turno passa.";nextTurn(g)}
+    return{ok:true};
+  }
+  if(a.type==="solve"){
+    if(g.phase!=="spin")return{ok:false,err:"Prima chiama la consonante"};
+    if(!normText(a.text))return{ok:false,err:"Scrivi la soluzione"};
+    if(normText(a.text)===normText(g.phrase))return winRound(g,p);
+    g.event="❌ Soluzione sbagliata di "+p.name+". Il turno passa.";nextTurn(g);
+    return{ok:true};
+  }
+  if(a.type==="skip"){g.event="⏭️ Turno saltato: tocca a "+g.players[(g.turn+1)%g.players.length].name+".";nextTurn(g);return{ok:true}}
+  return{ok:false,err:"Azione sconosciuta"};
+}
+function publicState(g){
+  const board=g.phrase.split(" ").map(w=>w.split("").map(ch=>/[A-Z]/.test(ch)?(g.revealed.includes(ch)?ch:"_"):ch).join(""));
+  return {players:g.players,round:g.round,phase:g.phase,turn:g.turn,cat:g.cat,board:board,
+    called:g.called,wheelValue:g.wheelValue,wheelIndex:g.wheelIndex,spinId:g.spinId,
+    event:g.event,solution:(g.phase==="roundEnd"||g.phase==="gameEnd")?g.solution:null,
+    winnerId:g.winnerId,finalBonus:g.finalBonus};
+}
+/*LOGIC-END*/
+
+/* ===== Sicurezza stanze (come Scorely): topic = hash del codice,
+   messaggi cifrati AES-GCM con chiave derivata dal codice (HKDF).
+   Chi osserva il topic senza codice non legge niente. ===== */
+const NTFY="https://ntfy.sh/",CODE_CH="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=b=>{let s="";const u=new Uint8Array(b);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const unb64=s=>{const t=atob(s),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u};
+const hash=s=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(h2>>>0).toString(16).padStart(8,"0")+(h1>>>0).toString(16).padStart(8,"0")};
+const topicFor=code=>"ruota-"+hash("ruota|"+code)+hash(code+"|ruota");
+let keyCache={};
+const keyFor=code=>{if(!keyCache[code])keyCache[code]=crypto.subtle.importKey("raw",enc.encode(code),"HKDF",false,["deriveBits"]).then(km=>crypto.subtle.deriveBits({name:"HKDF",hash:"SHA-256",salt:enc.encode("ruota-v1"),info:enc.encode("ruota")},km,256)).then(bits=>crypto.subtle.importKey("raw",bits,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]));return keyCache[code]};
+async function seal(code,obj){const iv=crypto.getRandomValues(new Uint8Array(12));const key=await keyFor(code);const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode("ruota")},key,enc.encode(JSON.stringify(obj)));return JSON.stringify({e:1,iv:b64(iv),ct:b64(ct)})}
+async function openMsg(code,msg){try{const env=JSON.parse(msg);if(!env||env.e!==1)return null;const key=await keyFor(code);const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(env.iv),additionalData:enc.encode("ruota")},key,unb64(env.ct));const d=JSON.parse(dec.decode(pt));return d&&typeof d==="object"?d:null}catch(e){return null}}
+/* ntfy tronca i messaggi >4096 byte: i corpi lunghi viaggiano a pezzi */
+function chunkSplit(body){if(body.length<=3400)return[body];const id=hash(body.length+"|"+Math.random()+"|"+Date.now()),parts=[];for(let i=0;i<body.length;i+=3000)parts.push(body.slice(i,i+3000));return parts.map((d,p)=>JSON.stringify({chunk:id,p,t:parts.length,d}))}
+const chunkBuf={};
+function reassemble(code,msg){if(!msg.startsWith('{"chunk"'))return msg;try{const c=JSON.parse(msg);if(!c||typeof c.chunk!=="string"||!Number.isInteger(c.p)||!Number.isInteger(c.t)||c.t<2||c.t>40)return null;const k=code+"|"+c.chunk,b=chunkBuf[k]||(chunkBuf[k]={t:c.t,parts:{}});b.parts[c.p]=c.d;if(Object.keys(b.parts).length<c.t)return null;delete chunkBuf[k];let out="";for(let i=0;i<c.t;i++){if(typeof b.parts[i]!=="string")return null;out+=b.parts[i]}return out}catch(e){return null}}
+let blockedUntil=0,postQueue=Promise.resolve();
+function post(code,obj){
+  const run=async()=>{
+    if(Date.now()<blockedUntil)return false;
+    try{
+      const body=await seal(code,obj);
+      for(const part of chunkSplit(body)){
+        const r=await fetch(NTFY+topicFor(code),{method:"POST",body:part});
+        if(r.status===429){blockedUntil=Date.now()+60000;showErr("⚠️ Limite messaggi online raggiunto: aspetta un minuto o cambia rete (Wi-Fi/dati) e riprova.");return false}
+        if(!r.ok){showErr("⚠️ Invio non riuscito ("+r.status+"). Controlla la connessione e riprova.");return false}
+      }
+      return true;
+    }catch(e){showErr("⚠️ Connessione assente: controlla internet e riprova.");return false}
+  };
+  postQueue=postQueue.then(run,run);return postQueue;
+}
+
+/* ===== Stato app ===== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>{const a=crypto.getRandomValues(new Uint8Array(8));return Array.from(a,x=>x.toString(16).padStart(2,"0")).join("")};
+const AVCOL=["#ffd94d","#7ee0d2","#ff9fb2","#9ec5ff","#c3f584","#ffb26b"];
+let me={id:localStorage.getItem("ruota_id")||uid(),name:localStorage.getItem("ruota_name")||""};
+localStorage.setItem("ruota_id",me.id);
+let room=null; /* {code,role:'host'|'guest',es,seen:{},players:[{id,name}],game,pub,seq,announceTimer,seekTimer,started} */
+let ui={screen:"home",err:"",solveOpen:false,spinning:false,lastSpinId:-1,rotation:0,busy:false};
+function showErr(m){ui.err=m;const e=$("#err");if(e){e.textContent=m;e.classList.add("show")}}
+function clearErr(){ui.err="";const e=$("#err");if(e)e.classList.remove("show")}
+function genCode(){const a=crypto.getRandomValues(new Uint8Array(10));let s="";for(const x of a)s+=CODE_CH[x%CODE_CH.length];return s}
+function inviteLink(code){return location.origin+location.pathname+"?room="+code}
+
+/* ===== Rete ===== */
+function connect(code){
+  const es=new EventSource(NTFY+topicFor(code)+"/sse?since=latest");
+  es.onmessage=async ev=>{
+    let data;try{data=JSON.parse(ev.data)}catch(e){return}
+    if(!data||data.event!=="message"||typeof data.message!=="string")return;
+    const full=reassemble(code,data.message);if(!full)return;
+    const d=await openMsg(code,full);if(!d||d.from===me.id||!d.mid)return;
+    if(room&&room.seen[d.mid])return;if(room)room.seen[d.mid]=1;
+    onMsg(d);
+  };
+  es.onerror=()=>{};
+  return es;
+}
+function send(obj){obj.from=me.id;obj.mid=uid();return post(room.code,obj)}
+function broadcast(){
+  if(!room||room.role!=="host")return;
+  room.seq++;
+  const payload={t:"state",seq:room.seq,started:room.started,
+    players:room.players,pub:room.game?publicState(room.game):null};
+  send(payload);
+  try{localStorage.setItem("ruota_host",JSON.stringify({code:room.code,players:room.players,game:room.game,started:room.started,seq:room.seq}))}catch(e){}
+}
+function onMsg(d){
+  if(!room)return;
+  if(room.role==="host"){
+    if(d.t==="seek"){send({t:"hello",started:room.started});broadcast()}
+    else if(d.t==="join"&&typeof d.pid==="string"&&typeof d.name==="string"){
+      const name=d.name.slice(0,20).trim()||"Giocatore";
+      const ex=room.players.find(p=>p.id===d.pid);
+      if(ex)ex.name=name;
+      else if(!room.started&&room.players.length<6)room.players.push({id:d.pid,name});
+      else if(room.started){send({t:"full",to:d.pid,msg:"La partita è già iniziata: chiedi all'host di ricominciare o aspetta la rivincita."});return}
+      else{send({t:"full",to:d.pid,msg:"Stanza piena: massimo 6 giocatori."});return}
+      broadcast();render();
+    }
+    else if(d.t==="act"&&room.game&&typeof d.pid==="string"){
+      if(!room.players.some(p=>p.id===d.pid))return;
+      const r=applyAction(room.game,d.pid,d.action);
+      if(!r.ok){send({t:"actErr",to:d.pid,msg:r.err});return}
+      broadcast();render();
+    }
+  }else{
+    if(d.t==="hello"){/* host vivo: si aspetta lo stato, il seek continua finché non arriva */}
+    else if(d.t==="state"){
+      if(typeof d.seq==="number"&&d.seq<=(room.seq||0)&&room.gotState)return;
+      room.seq=d.seq;room.gotState=true;room.started=d.started;room.players=d.players||[];room.pub=d.pub;
+      if(room.players.some(p=>p.id===me.id))stopSeek();
+      else if(!room.started&&room.players.length<6)send({t:"join",pid:me.id,name:me.name}); /* join perso: riprova */
+      render();
+    }
+    else if(d.t==="full"&&d.to===me.id){showErr(d.msg);stopSeek()}
+    else if(d.t==="actErr"&&d.to===me.id){showErr(d.msg);ui.busy=false;render()}
+  }
+}
+function startSeek(){
+  stopSeek();let n=0;
+  const seek=()=>{send({t:"seek"});send({t:"join",pid:me.id,name:me.name});n++;
+    room.seekTimer=setTimeout(seek,Math.min(60000,6000*Math.pow(2,Math.min(n,3))))};
+  seek();
+}
+function stopSeek(){if(room&&room.seekTimer){clearTimeout(room.seekTimer);room.seekTimer=null}}
+
+/* ===== Azioni UI ===== */
+function saveName(){const v=($("#name")?$("#name").value:"").trim().slice(0,20);if(v){me.name=v;localStorage.setItem("ruota_name",v)}return me.name}
+function createRoom(resume){
+  if(!saveName()){showErr("Scrivi il tuo nome per iniziare.");return}
+  clearErr();
+  let code=genCode(),players=[{id:me.id,name:me.name}],game=null,started=false,seq=0;
+  if(resume){try{const s=JSON.parse(localStorage.getItem("ruota_host"));code=s.code;players=s.players;game=s.game;started=s.started;seq=s.seq||0}catch(e){}}
+  room={code,role:"host",seen:{},players,game,pub:null,seq,started,es:null};
+  room.es=connect(code);
+  ui.screen="room";ui.lastSpinId=-1;ui.rotation=0;
+  send({t:"hello",started});broadcast();
+  room.announceTimer=setInterval(()=>{send({t:"hello",started:room.started})},60000);
+  render();
+}
+function joinRoom(code){
+  if(!saveName()){showErr("Scrivi il tuo nome per entrare.");return}
+  code=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(code.length<6){showErr("Codice stanza non valido: controlla le 10 lettere/cifre.");return}
+  clearErr();
+  room={code,role:"guest",seen:{},players:[],pub:null,seq:0,started:false,gotState:false,es:null};
+  room.es=connect(code);
+  ui.screen="room";ui.lastSpinId=-1;ui.rotation=0;
+  startSeek();render();
+}
+function leaveRoom(){
+  if(room){if(room.es)room.es.close();stopSeek();if(room.announceTimer)clearInterval(room.announceTimer)}
+  room=null;ui.screen="home";ui.solveOpen=false;render();
+}
+function startGame(){
+  if(room.players.length<2){showErr("Servono almeno 2 giocatori: invita gli amici con il link.");return}
+  room.game=createGame(room.players,pickPhrases());room.started=true;
+  broadcast();render();
+}
+function rematch(){
+  room.game=createGame(room.players,pickPhrases());room.started=true;
+  broadcast();render();
+}
+function doAction(action){
+  clearErr();
+  if(room.role==="host"){
+    if(action.type==="spin")action.wheelIndex=Math.floor(Math.random()*WHEEL.length);
+    const r=applyAction(room.game,me.id,action);
+    if(!r.ok){showErr(r.err);return}
+    broadcast();render();
+  }else{
+    if(action.type==="spin")return; /* il giro lo decide l'host quando tocca a lui? No: ospite chiede giro, host estrae */
+    ui.busy=true;render();
+    send({t:"act",pid:me.id,action}).then(()=>{ui.busy=false;render()});
+  }
+}
+function guestSpin(){
+  clearErr();ui.busy=true;render();
+  send({t:"act",pid:me.id,action:{type:"spinReq"}}).then(()=>{ui.busy=false;render()});
+}
+/* L'host trasforma spinReq in spin vero (estrae lui lo spicchio) */
+const _onMsg=onMsg;
+onMsg=function(d){
+  if(room&&room.role==="host"&&d.t==="act"&&d.action&&d.action.type==="spinReq"&&room.game){
+    if(!room.players.some(p=>p.id===d.pid))return;
+    const r=applyAction(room.game,d.pid,{type:"spin",wheelIndex:Math.floor(Math.random()*WHEEL.length)});
+    if(!r.ok){send({t:"actErr",to:d.pid,msg:r.err});return}
+    broadcast();render();return;
+  }
+  _onMsg(d);
+};
+
+/* ===== Render ===== */
+function wheelHTML(pub){
+  const n=WHEEL.length,seg=360/n;
+  const cols=["#2f7fe0","#e63946","#f2b705","#17a398","#7b3fa0","#ff8c42"];
+  let stops=[];
+  WHEEL.forEach((v,i)=>{const c=v==="BANCAROTTA"?"#141414":v==="PASSA"?"#5a6b8c":cols[i%cols.length];
+    stops.push(c+" "+(i*seg)+"deg "+((i+1)*seg)+"deg")});
+  let labels="";
+  WHEEL.forEach((v,i)=>{
+    const ang=i*seg+seg/2;
+    labels+='<span class="lab'+(String(v).length>4?" small":"")+'" style="transform:rotate('+ang+'deg) translate(calc(min(82vw,340px)*0.36),-50%) rotate(90deg)">'+v+'</span>';
+  });
+  return '<div class="wheelbox"><div class="pointer"></div><div class="wheel" id="wheel" style="background:conic-gradient(from -'+(seg/2)+'deg,'+stops.join(",")+');transform:rotate('+ui.rotation+'deg)">'+labels+'<div class="hub">RUOTA<br>DELLA<br>FORTUNA</div></div></div>';
+}
+function boardHTML(pub){
+  return '<div class="cat">Categoria: '+esc(pub.cat)+'</div><div class="board">'+
+    pub.board.map(w=>'<div class="word">'+w.split("").map(ch=>
+      /[A-Z]/.test(ch)?'<div class="tile">'+ch+'</div>':
+      ch==="_"?'<div class="tile hide">•</div>':'<div class="tile punct">'+esc(ch)+'</div>').join("")+"</div>").join("")+"</div>";
+}
+function playersHTML(pub){
+  const list=pub?pub.players:room.players;
+  return '<div class="players">'+list.map((p,i)=>
+    '<div class="pl'+(pub&&pub.turn===i&&pub.phase!=="roundEnd"&&pub.phase!=="gameEnd"?" turn":"")+'">'+
+    '<div class="av" style="background:'+AVCOL[i%AVCOL.length]+'">'+esc((p.name||"?").slice(0,1).toUpperCase())+'</div>'+
+    '<div class="nm">'+esc(p.name)+(p.id===me.id?' <span class="badge">TU</span>':"")+(room.role==="host"&&i===0?' <span class="badge">HOST</span>':"")+'</div>'+
+    (pub?'<div class="pts">manche <b>'+p.round+'</b><br>totale <b>'+p.total+'</b></div>':"")+
+    "</div>").join("")+"</div>";
+}
+function render(){
+  const app=$("#app");
+  if(ui.screen==="home"){
+    const q=new URLSearchParams(location.search).get("room")||"";
+    const hasHost=!!localStorage.getItem("ruota_host");
+    app.innerHTML='<h1>Ruota della <span class="g">Fortuna</span></h1>'+
+    '<p class="sub">Gira, chiama le consonanti, indovina la frase.<br>Online con gli amici, senza account.</p>'+
+    '<div class="err" id="err"></div>'+
+    '<div class="card"><label>Il tuo nome</label><input type="text" id="name" maxlength="20" placeholder="Es. Vincenzo" value="'+esc(me.name)+'">'+
+    '<button class="btn" onclick="createRoom(false)">🎡 Crea una stanza</button>'+
+    (hasHost?'<button class="btn ghost" onclick="createRoom(true)">Riprendi la tua stanza host</button>':"")+
+    '<label>Codice stanza di un amico</label><input type="text" class="code" id="code" maxlength="10" placeholder="CODICE" value="'+esc(q.toUpperCase())+'">'+
+    '<button class="btn blue" onclick="joinRoom(document.getElementById(\'code\').value)">Entra nella stanza</button></div>'+
+    '<div class="card"><details><summary>Come si gioca</summary><p class="mut">Sul tabellone c\'è una frase nascosta. Nel tuo turno puoi <b>girare la ruota</b> e chiamare una consonante (punti per ogni volta che compare), <b>comprare una vocale</b> per 250 punti, oppure <b>dare la soluzione</b>. Se esce <b>BANCAROTTA</b> perdi i punti della manche, se esce <b>PASSA</b> perdi il turno. Si giocano 3 manche: chi ha più punti va in finale per il bonus di 5.000.</p></details></div>'+
+    '<p class="footer">2–6 giocatori • codice stanza di 10 caratteri • invito via WhatsApp</p>';
+    if(q&&me.name){/* link invito: entra diretto */setTimeout(()=>{if(ui.screen==="home")joinRoom(q)},300)}
+    return;
+  }
+  /* stanza */
+  const pub=room.role==="host"?(room.game?publicState(room.game):null):room.pub;
+  let h='<h1 style="font-size:22px">Ruota della <span class="g">Fortuna</span></h1><div class="err" id="err"></div>';
+  if(!room.started||!pub){
+    const link=inviteLink(room.code);
+    h+='<div class="card center"><div class="mut">Codice stanza</div><div class="bigcode">'+room.code+'</div>'+
+    '<p class="mut">Manda il link agli amici: entrano senza account.</p>'+
+    '<div class="row"><button class="btn green small" onclick="shareWA()">💬 Invita su WhatsApp</button>'+
+    '<button class="btn blue small" onclick="copyLink()">📋 Copia link</button></div></div>'+
+    '<div class="card"><div class="mut" style="margin-bottom:8px">Giocatori ('+room.players.length+'/6)</div>'+playersHTML(null)+
+    (room.role==="host"
+      ?'<button class="btn" '+(room.players.length<2?"disabled":"")+' onclick="startGame()">▶️ Inizia la partita</button><p class="mut center">Servono almeno 2 giocatori. La frase la conosce solo il tuo telefono.</p>'
+      :'<p class="mut center">In attesa che l\'host inizi la partita…</p>')+
+    '<button class="btn ghost" onclick="leaveRoom()">Esci dalla stanza</button></div>';
+    app.innerHTML=h;return;
+  }
+  /* partita */
+  const myTurn=pub.players[pub.turn]&&pub.players[pub.turn].id===me.id;
+  const meP=pub.players.find(p=>p.id===me.id);
+  h+='<div class="card">'+boardHTML(pub)+
+     '<div class="event">'+esc(pub.event)+'</div>'+
+     '<div class="turninfo">'+(pub.round<=3?"Manche "+pub.round+" di 3":"Finale")+
+     (pub.phase==="spin"||pub.phase==="consonant"?" • Tocca a <b>"+esc(pub.players[pub.turn].name)+"</b>"+(myTurn?" (a te!)":""):"")+'</div>'+
+     wheelHTML(pub)+
+     '<div class="spinval">'+(pub.phase==="consonant"?"Vale "+pub.wheelValue+" punti a lettera":"")+'</div>';
+  if(pub.phase==="spin"&&myTurn&&!ui.spinning){
+    h+='<button class="btn" '+(ui.busy?"disabled":"")+' onclick="'+(room.role==="host"?"doAction({type:'spin'})":"guestSpin()")+'">🎡 GIRA LA RUOTA</button>'+
+       '<div class="row"><button class="btn blue small" '+(meP.round<250||ui.busy?"disabled":"")+' onclick="toggleSolve()">💡 Dai la soluzione</button></div>'+
+       '<div class="mut center">Compra una vocale (250 punti, ne hai '+meP.round+'):</div><div class="keys" style="grid-template-columns:repeat(5,1fr)">'+
+       VOWELS.split("").map(v=>'<button class="key vowel" '+(pub.called.includes(v)||meP.round<250||ui.busy?"disabled":"")+' onclick="doAction({type:\'vowel\',letter:\''+v+'\'})">'+v+'</button>').join("")+"</div>";
+    if(ui.solveOpen)h+='<input type="text" id="solve" placeholder="Scrivi la frase completa" autocomplete="off"><button class="btn green" onclick="submitSolve()">Conferma soluzione</button>';
+  }
+  if(pub.phase==="consonant"&&myTurn&&!ui.spinning){
+    h+='<div class="mut center">Chiama una consonante:</div><div class="keys">'+
+      "BCDFGHJKLMNPQRSTVWXYZ".split("").map(c=>'<button class="key'+(pub.called.includes(c)?" used":"")+'" '+(pub.called.includes(c)||ui.busy?"disabled":"")+' onclick="doAction({type:\'consonant\',letter:\''+c+'\'})">'+c+"</button>").join("")+"</div>";
+  }
+  if(pub.phase==="finalPick"&&pub.winnerId===me.id){
+    h+='<p class="mut center">Scegli <b>3 consonanti e 1 vocale</b> (diverse da R S T L N E), es. <b>CPMA</b>:</p>'+
+       '<input type="text" class="code" id="finalLetters" maxlength="4" placeholder="CPMA">'+
+       '<button class="btn" onclick="submitFinalLetters()">Scopri le lettere</button>';
+  }
+  if(pub.phase==="finalSolve"&&pub.winnerId===me.id){
+    h+='<input type="text" id="solve" placeholder="Soluzione della finale" autocomplete="off">'+
+       '<button class="btn green" onclick="submitFinalSolve()">🎉 Dai la soluzione finale</button>';
+  }
+  if(pub.phase==="roundEnd"){
+    h+='<div class="event">Frase: '+esc(pub.solution||"")+'</div>';
+    if(room.role==="host")h+='<button class="btn" onclick="doAction({type:\'nextRound\'})">'+(pub.round>=3?"🏆 Vai alla finale":"➡️ Manche successiva")+'</button>';
+    else h+='<p class="mut center">In attesa dell\'host per continuare…</p>';
+  }
+  if(pub.phase==="gameEnd"){
+    const sorted=[...pub.players].sort((a,b)=>b.total-a.total);
+    h+='<div class="event">🏆 Campione: '+esc(sorted[0].name)+' con '+sorted[0].total+' punti!</div>';
+    if(room.role==="host")h+='<button class="btn" onclick="rematch()">🔁 Rivincita</button>';
+    else h+='<p class="mut center">L\'host può avviare la rivincita.</p>';
+  }
+  h+='</div><div class="card">'+playersHTML(pub)+
+     (room.role==="host"&&(pub.phase==="spin"||pub.phase==="consonant")?'<button class="btn ghost small" onclick="hostSkip()">⏭️ Salta il turno (se un giocatore è bloccato)</button>':"")+
+     '<button class="btn ghost small" onclick="leaveRoom()">Esci</button></div>';
+  app.innerHTML=h;
+  /* animazione ruota quando arriva un nuovo giro */
+  if(pub.spinId!==ui.lastSpinId&&pub.wheelIndex!==null&&pub.wheelIndex!==undefined){
+    const first=ui.lastSpinId===-1;ui.lastSpinId=pub.spinId;
+    const seg=360/WHEEL.length;
+    const target=-(pub.wheelIndex*seg+seg/2);
+    if(first){ui.rotation=target;const w=$("#wheel");if(w){w.style.transition="none";w.style.transform="rotate("+target+"deg)"}}
+    else{
+      ui.spinning=true;
+      const cur=((ui.rotation%360)+360)%360;
+      let delta=((target-cur)%360+360)%360;
+      ui.rotation+=360*5+delta;
+      const w=$("#wheel");
+      requestAnimationFrame(()=>{if(w)w.style.transform="rotate("+ui.rotation+"deg)"});
+      setTimeout(()=>{ui.spinning=false;render()},4500);
+      /* nascondi i comandi durante il giro senza ricreare la ruota */
+      document.querySelectorAll("#app .card:first-of-type .btn,#app .card:first-of-type .key,#app .card:first-of-type input").forEach(el=>{el.disabled=true;el.style.opacity=".35"});
+    }
+  }
+}
+function toggleSolve(){ui.solveOpen=!ui.solveOpen;render();const s=$("#solve");if(s)s.focus()}
+function submitSolve(){const v=$("#solve").value;ui.solveOpen=false;doAction({type:"solve",text:v})}
+function submitFinalLetters(){doAction({type:"finalLetters",letters:$("#finalLetters").value})}
+function submitFinalSolve(){doAction({type:"finalSolve",text:$("#solve").value})}
+function hostSkip(){
+  if(room.game.phase==="consonant")room.game.phase="spin";
+  const r=applyAction(room.game,room.game.players[room.game.turn].id,{type:"skip"});
+  if(r.ok){broadcast();render()}
+}
+function shareWA(){
+  const txt="🎡 Giochiamo alla Ruota della Fortuna online! Entra nella mia stanza: "+inviteLink(room.code)+" (codice "+room.code+")";
+  window.open("https://wa.me/?text="+encodeURIComponent(txt),"_blank");
+}
+function copyLink(){
+  const link=inviteLink(room.code);
+  if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>showErr("✅ Link copiato: incollalo dove vuoi."));
+  else showErr(link);
+}
+render();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
