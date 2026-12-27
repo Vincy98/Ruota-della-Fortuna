@@ -140,11 +140,22 @@ eq(g.phase, "roundEnd", "ultima lettera scoperta: manche vinta");
 
 /* affidabilità online: traffico minimo, errori visibili, versioni */
 const sw = readFileSync(join(here, "..", "sw.js"), "utf8");
-ok(html.includes("if(!room.started)send({t:\"hello\",pv:1"), "annuncio host solo prima dell'avvio");
+ok(html.includes("if(!room.started)send({t:\"hello\",pv:PV"), "annuncio host solo prima dell'avvio");
 ok(html.includes("room.lastSnap") && html.includes("<10000"), "broadcast deduplicato su seek/join ripetuti");
-ok(html.includes("pv:1") && html.includes("Versioni diverse"), "protocol version con avviso ricarica");
+ok(html.includes("const PV=2") && html.includes("pv:PV") && html.includes("Versioni diverse"), "protocol version 2 con avviso ricarica");
 ok(html.includes("if(!room.gotState)send({t:\"join\""), "join non ripetuto a ogni seek");
-ok(html.includes("Connessione instabile"), "errore connessione visibile");
-ok(sw.includes("ruota-v2"), "cache service worker v2");
+ok(html.includes("Connessione online persa"), "errore connessione visibile");
+ok(sw.includes("ruota-v3"), "cache service worker v3");
+
+/* trasporto MQTT (ntfy.sh blocca la pubblicazione web dal 16/12/2026) */
+ok(html.includes('wss://broker.emqx.io:8084/mqtt'), "broker MQTT pubblico EMQX su WebSocket sicuro");
+ok(!html.includes("EventSource") && !html.includes("fetch(NTFY"), "niente più EventSource/fetch verso ntfy");
+ok(html.includes('new WebSocket(BROKER,"mqtt")'), "WebSocket con subprotocollo mqtt");
+ok(html.includes("mqttPacket(0x10") && html.includes("mqttPacket(0x82") && html.includes("mqttPacket(0xC0"), "CONNECT/SUBSCRIBE/PINGREQ MQTT");
+ok(html.includes("retain?0x31:0x30"), "stato host retained quando in un solo pezzo");
+ok(html.includes("mqtt.queue.push"), "coda publish finché non connesso");
+ok(html.includes("Math.min(m.delay*2,15000)"), "riconnessione con backoff");
+ok(html.includes('room.role==="host")broadcast(true)') && html.includes('room.role==="guest")send({t:"join"'), "alla riconnessione host ri-broadcast e guest re-join");
+ok(html.includes("seal(code,obj)") && html.includes("openMsg(m.code,full)"), "cifratura AES-GCM mantenuta sul nuovo trasporto");
 console.log(`\n${pass} passati, ${fail} falliti`);
 process.exit(fail ? 1 : 0);

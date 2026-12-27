@@ -22,17 +22,20 @@ con gli amici tramite **codice stanza** o **link invito** (anche WhatsApp),
 
 ## Come funziona online
 
-- Nessun server proprio: i messaggi passano da [ntfy.sh](https://ntfy.sh)
-  come in Scorely, con traffico basso (annuncio host ogni 60 secondi e su
-  richiesta, broadcast solo a ogni azione).
+- Nessun server proprio: i messaggi passano da un broker MQTT pubblico
+  (EMQX, WebSocket) senza account, con traffico basso (annuncio host ogni
+  60 secondi prima dell'inizio e su richiesta, broadcast solo a ogni
+  azione). Prima si usava ntfy.sh, che dal 16/12/2026 blocca la
+  pubblicazione dalle pagine web.
 - L'**host è autoritativo**: la frase segreta sta solo sul suo telefono, gli
   ospiti mandano azioni e l'host le valida e rimanda lo stato pubblico
   (la frase in chiaro viaggia solo a manche finita).
 - I messaggi sono **cifrati AES-GCM** con chiave derivata dal codice stanza
-  (10 caratteri) e il topic ntfy è un hash del codice: chi non ha il codice
+  (10 caratteri) e il topic MQTT è un hash del codice: chi non ha il codice
   non legge niente.
-- Se ntfy risponde 429 (limite messaggi), il gioco lo segnala a schermo:
-  aspetta un minuto o cambia rete.
+- Se la connessione online cade, il gioco lo segnala a schermo e riprova
+  da solo con attese crescenti; alla riconnessione l'host rimanda lo stato
+  e l'ospite rientra nella stanza.
 - Se l'host ricarica la pagina, dalla home può **riprendere la stanza**
   (stato salvato sul suo telefono). Se un ospite si disconnette, rientra
   con lo stesso link e ritrova il suo posto.

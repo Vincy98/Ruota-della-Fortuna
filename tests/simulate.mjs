@@ -1,5 +1,5 @@
 /* Simulazione due client: host autoritativo + ospite che manda azioni.
-   L'ospite vede solo lo stato pubblico serializzato (come via ntfy). */
+   L'ospite vede solo lo stato pubblico serializzato (come via MQTT). */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -25,7 +25,7 @@ const guest = { id: "guest1", pub: null, seq: 0 };
 function broadcast() {
   host.seq++;
   const wire = JSON.stringify({ seq: host.seq, pub: host.game ? L.publicState(host.game) : null, players: host.players });
-  const d = JSON.parse(wire); /* come se arrivasse da ntfy */
+  const d = JSON.parse(wire); /* come se arrivasse dal broker MQTT */
   if (d.seq > guest.seq) { guest.seq = d.seq; guest.pub = d.pub; }
   return wire;
 }
