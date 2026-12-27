@@ -1,5 +1,5 @@
 /* Ruota della Fortuna: shell offline semplice, rete sempre per l'online. */
-const CACHE = "ruota-v1";
+const CACHE = "ruota-v2";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./index.html", "./manifest.webmanifest"])).then(() => self.skipWaiting()));
 });
