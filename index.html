@@ -201,8 +201,11 @@ function publicState(g){
 
 /* ===== Sicurezza stanze (come Scorely): topic = hash del codice,
    messaggi cifrati AES-GCM con chiave derivata dal codice (HKDF).
-   Chi osserva il topic senza codice non legge niente. ===== */
-const NTFY="https://ntfy.sh/",CODE_CH="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+   Chi osserva il topic senza codice non legge niente.
+   Trasporto: MQTT pubblico su WebSocket (broker EMQX, nessun account).
+   ntfy.sh dal 16/12/2026 blocca la pubblicazione dalle pagine web
+   (anti-abuso), quindi non è più utilizzabile per l'online. ===== */
+const PV=2,BROKER="wss://broker.emqx.io:8084/mqtt",CODE_CH="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=b=>{let s="";const u=new Uint8Array(b);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const unb64=s=>{const t=atob(s),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u};
@@ -212,27 +215,46 @@ let keyCache={};
 const keyFor=code=>{if(!keyCache[code])keyCache[code]=crypto.subtle.importKey("raw",enc.encode(code),"HKDF",false,["deriveBits"]).then(km=>crypto.subtle.deriveBits({name:"HKDF",hash:"SHA-256",salt:enc.encode("ruota-v1"),info:enc.encode("ruota")},km,256)).then(bits=>crypto.subtle.importKey("raw",bits,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]));return keyCache[code]};
 async function seal(code,obj){const iv=crypto.getRandomValues(new Uint8Array(12));const key=await keyFor(code);const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode("ruota")},key,enc.encode(JSON.stringify(obj)));return JSON.stringify({e:1,iv:b64(iv),ct:b64(ct)})}
 async function openMsg(code,msg){try{const env=JSON.parse(msg);if(!env||env.e!==1)return null;const key=await keyFor(code);const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(env.iv),additionalData:enc.encode("ruota")},key,unb64(env.ct));const d=JSON.parse(dec.decode(pt));return d&&typeof d==="object"?d:null}catch(e){return null}}
-/* ntfy tronca i messaggi >4096 byte: i corpi lunghi viaggiano a pezzi */
+/* Corpi lunghi a pezzi (ereditato dal trasporto ntfy): su MQTT non serve
+   per limiti del broker, ma resta per non toccare il protocollo collaudato. */
 function chunkSplit(body){if(body.length<=3400)return[body];const id=hash(body.length+"|"+Math.random()+"|"+Date.now()),parts=[];for(let i=0;i<body.length;i+=3000)parts.push(body.slice(i,i+3000));return parts.map((d,p)=>JSON.stringify({chunk:id,p,t:parts.length,d}))}
 const chunkBuf={};
 function reassemble(code,msg){if(!msg.startsWith('{"chunk"'))return msg;try{const c=JSON.parse(msg);if(!c||typeof c.chunk!=="string"||!Number.isInteger(c.p)||!Number.isInteger(c.t)||c.t<2||c.t>40)return null;const k=code+"|"+c.chunk,b=chunkBuf[k]||(chunkBuf[k]={t:c.t,parts:{}});b.parts[c.p]=c.d;if(Object.keys(b.parts).length<c.t)return null;delete chunkBuf[k];let out="";for(let i=0;i<c.t;i++){if(typeof b.parts[i]!=="string")return null;out+=b.parts[i]}return out}catch(e){return null}}
-let blockedUntil=0,postQueue=Promise.resolve();
+/* Client MQTT 3.1.1 minimo: CONNECT/SUBSCRIBE/PUBLISH QoS0/PING.
+   Lo stato dell'host viaggia "retained" (se in un solo pezzo): chi entra
+   dopo lo riceve subito dal broker. */
+function mqttStr(str){const b=enc.encode(str);const out=new Uint8Array(2+b.length);
+  out[0]=b.length>>8;out[1]=b.length&255;out.set(b,2);return out}
+function mqttPacket(type,payload){
+  let len=payload.length,hdr=[type];
+  do{let d=len%128;len=Math.floor(len/128);if(len>0)d|=128;hdr.push(d)}while(len>0);
+  const out=new Uint8Array(hdr.length+payload.length);out.set(hdr,0);out.set(payload,hdr.length);return out}
+function mqttJoin(parts){let n=0;for(const x of parts)n+=x.length;
+  const out=new Uint8Array(n);let o=0;for(const x of parts){out.set(x,o);o+=x.length}return out}
+let mqtt=null; /* {ws,code,ready,queue,buf,pingTimer,reconnectTimer,delay,closed} */
+function mqttPublish(m,body,retain){
+  const payload=mqttJoin([mqttStr(topicFor(m.code)),enc.encode(body)]);
+  m.ws.send(mqttPacket(retain?0x31:0x30,payload));
+}
+let postQueue=Promise.resolve();
 function post(code,obj){
   const run=async()=>{
-    if(Date.now()<blockedUntil){showErr("⚠️ Limite messaggi online raggiunto: aspetta un minuto o cambia rete (Wi-Fi/dati) e riprova.");return false}
+    if(!mqtt||mqtt.closed||mqtt.code!==code)return false;
     try{
       const body=await seal(code,obj);
-      for(const part of chunkSplit(body)){
-        const r=await fetch(NTFY+topicFor(code),{method:"POST",body:part});
-        if(r.status===429){blockedUntil=Date.now()+60000;showErr("⚠️ Limite messaggi online raggiunto: aspetta un minuto o cambia rete (Wi-Fi/dati) e riprova.");return false}
-        if(!r.ok){showErr("⚠️ Invio non riuscito ("+r.status+"). Controlla la connessione e riprova.");return false}
+      const parts=chunkSplit(body);
+      const retain=obj.t==="state"&&parts.length===1;
+      for(const part of parts){
+        if(mqtt.ready&&mqtt.ws&&mqtt.ws.readyState===1){
+          try{mqttPublish(mqtt,part,retain)}
+          catch(e){mqtt.queue.push({body:part,retain})}
+        }else mqtt.queue.push({body:part,retain});
       }
       return true;
-    }catch(e){showErr("⚠️ Connessione assente: controlla internet e riprova.");return false}
+    }catch(e){showErr("⚠️ Invio non riuscito: controlla la connessione e riprova.");return false}
   };
   postQueue=postQueue.then(run,run);return postQueue;
 }
-
 /* ===== Stato app ===== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -249,17 +271,75 @@ function inviteLink(code){return location.origin+location.pathname+"?room="+code
 
 /* ===== Rete ===== */
 function connect(code){
-  const es=new EventSource(NTFY+topicFor(code)+"/sse?since=latest");
-  es.onmessage=async ev=>{
-    let data;try{data=JSON.parse(ev.data)}catch(e){return}
-    if(!data||data.event!=="message"||typeof data.message!=="string")return;
-    const full=reassemble(code,data.message);if(!full)return;
-    const d=await openMsg(code,full);if(!d||d.from===me.id||!d.mid)return;
+  const m={code,ready:false,queue:[],buf:new Uint8Array(0),delay:2000,closed:false};
+  mqtt=m;
+  const open=()=>{
+    if(m.closed)return;
+    let ws;
+    try{ws=new WebSocket(BROKER,"mqtt")}catch(e){schedule();return}
+    m.ws=ws;ws.binaryType="arraybuffer";
+    ws.onopen=()=>{
+      const vh=mqttJoin([mqttStr("MQTT"),new Uint8Array([4,2,0,60])]);
+      ws.send(mqttPacket(0x10,mqttJoin([vh,mqttStr("ruota-"+me.id+"-"+uid())])));
+    };
+    ws.onmessage=ev=>{mqttFeed(m,new Uint8Array(ev.data))};
+    ws.onerror=()=>{try{ws.close()}catch(e){}};
+    ws.onclose=()=>{
+      m.ready=false;clearInterval(m.pingTimer);
+      if(!m.closed){showErr("⚠️ Connessione online persa: riprovo da solo tra pochi secondi…");schedule()}
+    };
+  };
+  const schedule=()=>{
+    if(m.closed)return;
+    clearTimeout(m.reconnectTimer);
+    m.reconnectTimer=setTimeout(open,m.delay);
+    m.delay=Math.min(m.delay*2,15000);
+  };
+  open();
+  return{close(){m.closed=true;clearTimeout(m.reconnectTimer);clearInterval(m.pingTimer);
+                 try{m.ws&&m.ws.close()}catch(e){}if(mqtt===m)mqtt=null}};
+}
+function mqttFeed(m,data){
+  const buf=new Uint8Array(m.buf.length+data.length);
+  buf.set(m.buf,0);buf.set(data,m.buf.length);m.buf=buf;
+  for(;;){
+    if(m.buf.length<2)return;
+    let mult=1,len=0,i=1,ok=false;
+    while(i<m.buf.length&&i<5){const d=m.buf[i++];len+=(d&127)*mult;mult*=128;
+      if(!(d&128)){ok=true;break}}
+    if(!ok)return;
+    if(m.buf.length<i+len)return;
+    const type=m.buf[0]>>4,payload=m.buf.slice(i,i+len);
+    m.buf=m.buf.slice(i+len);
+    mqttHandle(m,type,payload);
+  }
+}
+async function mqttHandle(m,type,payload){
+  if(type===2){ /* CONNACK */
+    if(payload.length>=2&&payload[1]!==0){
+      showErr("⚠️ Il servizio online ha rifiutato la connessione. Riprovo…");
+      try{m.ws.close()}catch(e){}return;
+    }
+    m.ready=true;m.delay=2000;clearErr();
+    const sub=mqttJoin([new Uint8Array([0,1]),mqttStr(topicFor(m.code)),new Uint8Array([0])]);
+    m.ws.send(mqttPacket(0x82,sub));
+    clearInterval(m.pingTimer);
+    m.pingTimer=setInterval(()=>{if(m.ready&&m.ws.readyState===1)
+      m.ws.send(mqttPacket(0xC0,new Uint8Array(0)))},45000);
+    const q=m.queue;m.queue=[];
+    for(const item of q)mqttPublish(m,item.body,item.retain);
+    if(room&&room.role==="host")broadcast(true);
+    if(room&&room.role==="guest")send({t:"join",pid:me.id,name:me.name});
+  }
+  else if(type===3){ /* PUBLISH */
+    if(payload.length<2)return;
+    const tlen=(payload[0]<<8)|payload[1];
+    const msg=dec.decode(payload.slice(2+tlen));
+    const full=reassemble(m.code,msg);if(!full)return;
+    const d=await openMsg(m.code,full);if(!d||d.from===me.id||!d.mid)return;
     if(room&&room.seen[d.mid])return;if(room)room.seen[d.mid]=1;
     onMsg(d);
-  };
-  let errAt=0;es.onerror=()=>{const now=Date.now();if(now-errAt>30000){errAt=now;showErr("🟡 Connessione instabile: resto in ascolto, se non si riprende ricarica la pagina.")}};
-  return es;
+  }
 }
 function send(obj){obj.from=me.id;obj.mid=uid();return post(room.code,obj)}
 function broadcast(force){
@@ -268,16 +348,16 @@ function broadcast(force){
   if(!force&&snap===room.lastSnap&&Date.now()-(room.lastBcastAt||0)<10000)return; /* seek/join ripetuti: niente doppioni */
   room.lastSnap=snap;room.lastBcastAt=Date.now();
   room.seq++;
-  const payload={t:"state",pv:1,seq:room.seq,started:room.started,
+  const payload={t:"state",pv:PV,seq:room.seq,started:room.started,
     players:room.players,pub:room.game?publicState(room.game):null};
   send(payload);
   try{localStorage.setItem("ruota_host",JSON.stringify({code:room.code,players:room.players,game:room.game,started:room.started,seq:room.seq}))}catch(e){}
 }
 function onMsg(d){
   if(!room)return;
-  if(d.pv!==undefined&&d.pv!==1){showErr("⚠️ Versioni diverse: ricaricate entrambi la pagina e riprovate.");return}
+  if(d.pv!==undefined&&d.pv!==PV){showErr("⚠️ Versioni diverse: ricaricate entrambi la pagina e riprovate.");return}
   if(room.role==="host"){
-    if(d.t==="seek"){send({t:"hello",pv:1,started:room.started});broadcast()}
+    if(d.t==="seek"){send({t:"hello",pv:PV,started:room.started});broadcast()}
     else if(d.t==="join"&&typeof d.pid==="string"&&typeof d.name==="string"){
       const name=d.name.slice(0,20).trim()||"Giocatore";
       const ex=room.players.find(p=>p.id===d.pid);
@@ -325,8 +405,8 @@ function createRoom(resume){
   room={code,role:"host",seen:{},players,game,pub:null,seq,started,es:null};
   room.es=connect(code);
   ui.screen="room";ui.lastSpinId=-1;ui.rotation=0;
-  send({t:"hello",pv:1,started});broadcast(true);
-  room.announceTimer=setInterval(()=>{if(!room.started)send({t:"hello",pv:1,started:room.started})},60000);
+  send({t:"hello",pv:PV,started});broadcast(true);
+  room.announceTimer=setInterval(()=>{if(!room.started)send({t:"hello",pv:PV,started:room.started})},60000);
   render();
 }
 function joinRoom(code){
