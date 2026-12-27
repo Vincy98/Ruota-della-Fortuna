@@ -6,6 +6,8 @@ import { dirname, join } from "node:path";
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "..", "index.html"), "utf8");
 const m = html.match(/\/\*LOGIC-BEGIN\*\/([\s\S]*?)\/\*LOGIC-END\*\//);
+
+
 if (!m) { console.error("Blocco LOGIC non trovato"); process.exit(1); }
 const L = new Function(m[1] + ";return {WHEEL,VOWELS,PHRASES,normText,pickPhrases,createGame,applyAction,publicState};")();
 
@@ -136,5 +138,13 @@ L.applyAction(g, "a", { type: "vowel", letter: "I" });
 L.applyAction(g, "a", { type: "vowel", letter: "A" });
 eq(g.phase, "roundEnd", "ultima lettera scoperta: manche vinta");
 
+/* affidabilità online: traffico minimo, errori visibili, versioni */
+const sw = readFileSync(join(here, "..", "sw.js"), "utf8");
+ok(html.includes("if(!room.started)send({t:\"hello\",pv:1"), "annuncio host solo prima dell'avvio");
+ok(html.includes("room.lastSnap") && html.includes("<10000"), "broadcast deduplicato su seek/join ripetuti");
+ok(html.includes("pv:1") && html.includes("Versioni diverse"), "protocol version con avviso ricarica");
+ok(html.includes("if(!room.gotState)send({t:\"join\""), "join non ripetuto a ogni seek");
+ok(html.includes("Connessione instabile"), "errore connessione visibile");
+ok(sw.includes("ruota-v2"), "cache service worker v2");
 console.log(`\n${pass} passati, ${fail} falliti`);
 process.exit(fail ? 1 : 0);

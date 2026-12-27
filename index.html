@@ -219,7 +219,7 @@ function reassemble(code,msg){if(!msg.startsWith('{"chunk"'))return msg;try{cons
 let blockedUntil=0,postQueue=Promise.resolve();
 function post(code,obj){
   const run=async()=>{
-    if(Date.now()<blockedUntil)return false;
+    if(Date.now()<blockedUntil){showErr("⚠️ Limite messaggi online raggiunto: aspetta un minuto o cambia rete (Wi-Fi/dati) e riprova.");return false}
     try{
       const body=await seal(code,obj);
       for(const part of chunkSplit(body)){
@@ -258,22 +258,26 @@ function connect(code){
     if(room&&room.seen[d.mid])return;if(room)room.seen[d.mid]=1;
     onMsg(d);
   };
-  es.onerror=()=>{};
+  let errAt=0;es.onerror=()=>{const now=Date.now();if(now-errAt>30000){errAt=now;showErr("🟡 Connessione instabile: resto in ascolto, se non si riprende ricarica la pagina.")}};
   return es;
 }
 function send(obj){obj.from=me.id;obj.mid=uid();return post(room.code,obj)}
-function broadcast(){
+function broadcast(force){
   if(!room||room.role!=="host")return;
+  const snap=JSON.stringify({started:room.started,players:room.players,pub:room.game?publicState(room.game):null});
+  if(!force&&snap===room.lastSnap&&Date.now()-(room.lastBcastAt||0)<10000)return; /* seek/join ripetuti: niente doppioni */
+  room.lastSnap=snap;room.lastBcastAt=Date.now();
   room.seq++;
-  const payload={t:"state",seq:room.seq,started:room.started,
+  const payload={t:"state",pv:1,seq:room.seq,started:room.started,
     players:room.players,pub:room.game?publicState(room.game):null};
   send(payload);
   try{localStorage.setItem("ruota_host",JSON.stringify({code:room.code,players:room.players,game:room.game,started:room.started,seq:room.seq}))}catch(e){}
 }
 function onMsg(d){
   if(!room)return;
+  if(d.pv!==undefined&&d.pv!==1){showErr("⚠️ Versioni diverse: ricaricate entrambi la pagina e riprovate.");return}
   if(room.role==="host"){
-    if(d.t==="seek"){send({t:"hello",started:room.started});broadcast()}
+    if(d.t==="seek"){send({t:"hello",pv:1,started:room.started});broadcast()}
     else if(d.t==="join"&&typeof d.pid==="string"&&typeof d.name==="string"){
       const name=d.name.slice(0,20).trim()||"Giocatore";
       const ex=room.players.find(p=>p.id===d.pid);
@@ -281,13 +285,13 @@ function onMsg(d){
       else if(!room.started&&room.players.length<6)room.players.push({id:d.pid,name});
       else if(room.started){send({t:"full",to:d.pid,msg:"La partita è già iniziata: chiedi all'host di ricominciare o aspetta la rivincita."});return}
       else{send({t:"full",to:d.pid,msg:"Stanza piena: massimo 6 giocatori."});return}
-      broadcast();render();
+      broadcast(true);render();
     }
     else if(d.t==="act"&&room.game&&typeof d.pid==="string"){
       if(!room.players.some(p=>p.id===d.pid))return;
       const r=applyAction(room.game,d.pid,d.action);
       if(!r.ok){send({t:"actErr",to:d.pid,msg:r.err});return}
-      broadcast();render();
+      broadcast(true);render();
     }
   }else{
     if(d.t==="hello"){/* host vivo: si aspetta lo stato, il seek continua finché non arriva */}
@@ -296,6 +300,7 @@ function onMsg(d){
       room.seq=d.seq;room.gotState=true;room.started=d.started;room.players=d.players||[];room.pub=d.pub;
       if(room.players.some(p=>p.id===me.id))stopSeek();
       else if(!room.started&&room.players.length<6)send({t:"join",pid:me.id,name:me.name}); /* join perso: riprova */
+      else if(room.started){stopSeek();showErr("La partita è già iniziata: chiedi all'host di ricominciare o aspetta la rivincita.")}
       render();
     }
     else if(d.t==="full"&&d.to===me.id){showErr(d.msg);stopSeek()}
@@ -304,7 +309,7 @@ function onMsg(d){
 }
 function startSeek(){
   stopSeek();let n=0;
-  const seek=()=>{send({t:"seek"});send({t:"join",pid:me.id,name:me.name});n++;
+  const seek=()=>{send({t:"seek"});if(!room.gotState)send({t:"join",pid:me.id,name:me.name});n++;
     room.seekTimer=setTimeout(seek,Math.min(60000,6000*Math.pow(2,Math.min(n,3))))};
   seek();
 }
@@ -320,8 +325,8 @@ function createRoom(resume){
   room={code,role:"host",seen:{},players,game,pub:null,seq,started,es:null};
   room.es=connect(code);
   ui.screen="room";ui.lastSpinId=-1;ui.rotation=0;
-  send({t:"hello",started});broadcast();
-  room.announceTimer=setInterval(()=>{send({t:"hello",started:room.started})},60000);
+  send({t:"hello",pv:1,started});broadcast(true);
+  room.announceTimer=setInterval(()=>{if(!room.started)send({t:"hello",pv:1,started:room.started})},60000);
   render();
 }
 function joinRoom(code){
@@ -341,11 +346,11 @@ function leaveRoom(){
 function startGame(){
   if(room.players.length<2){showErr("Servono almeno 2 giocatori: invita gli amici con il link.");return}
   room.game=createGame(room.players,pickPhrases());room.started=true;
-  broadcast();render();
+  broadcast(true);render();
 }
 function rematch(){
   room.game=createGame(room.players,pickPhrases());room.started=true;
-  broadcast();render();
+  broadcast(true);render();
 }
 function doAction(action){
   clearErr();
@@ -353,7 +358,7 @@ function doAction(action){
     if(action.type==="spin")action.wheelIndex=Math.floor(Math.random()*WHEEL.length);
     const r=applyAction(room.game,me.id,action);
     if(!r.ok){showErr(r.err);return}
-    broadcast();render();
+    broadcast(true);render();
   }else{
     if(action.type==="spin")return; /* il giro lo decide l'host quando tocca a lui? No: ospite chiede giro, host estrae */
     ui.busy=true;render();
@@ -371,7 +376,7 @@ onMsg=function(d){
     if(!room.players.some(p=>p.id===d.pid))return;
     const r=applyAction(room.game,d.pid,{type:"spin",wheelIndex:Math.floor(Math.random()*WHEEL.length)});
     if(!r.ok){send({t:"actErr",to:d.pid,msg:r.err});return}
-    broadcast();render();return;
+    broadcast(true);render();return;
   }
   _onMsg(d);
 };
@@ -521,7 +526,8 @@ function copyLink(){
   else showErr(link);
 }
 render();
-if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").then(reg=>{reg.update().catch(()=>{})}).catch(()=>{});
+  let swReloaded=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(swReloaded||sessionStorage.getItem("ruota_sw_reload"))return;swReloaded=true;sessionStorage.setItem("ruota_sw_reload","1");location.reload()})}
 </script>
 </body>
 </html>
